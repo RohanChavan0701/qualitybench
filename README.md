@@ -48,7 +48,7 @@ Values are mean ± std across the 3 repeats. Latency is the full 128-token gener
 ### Limitations
 
 - **Single GPU type and one model.** These numbers do not transfer to other hardware or models.
-- **One prompt at batch size 1.** Nothing here measures concurrent serving, which is the workload vLLM is built for.
+- **One prompt at batch size 1.** Nothing here measures concurrent serving, which is the workload vLLM is built for. The sweep below is the planned measurement; it has not run.
 - **Sample sizes.** The MMLU margin is about ±1.8 points and the TruthfulQA margin about ±7 points (95%, binomial approximation). The accuracy gaps between configurations are smaller than these margins, so this run does not show that any configuration is more accurate, and it does not show that quantization has no quality cost.
 - **GGUF is a different artifact.** llama.cpp runs use separately converted community files, not the same weights as the HF and vLLM runs.
 - **llama.cpp has no quality evals.** Its speed and memory cannot be weighed against accuracy from this data.
@@ -57,6 +57,21 @@ Values are mean ± std across the 3 repeats. Latency is the full 128-token gener
 - **vLLM evals use a patched harness.** One line of lm-eval is changed at install so vLLM 0.4.2 returns the prompt logprobs. See `scripts/setup_lambda.sh`.
 - **Version deviations.** peft 0.10.0, and transformers, accelerate and datasets in the vLLM venv, are pinned beyond `requirements.txt`; vLLM uses torch 2.3.0; Python is 3.10.12, not the 3.11 stated under Install. See [`results/ENVIRONMENT.md`](results/ENVIRONMENT.md).
 - **Eval scores are not portable across GPUs.** In smoke tests, HF INT8 scored differently on an A10 and an A100 on the same 285 questions, cause unknown. Do not mix these results with runs from other hardware.
+
+## Concurrent serving sweep (tooling committed, not yet run)
+
+The limitation above that matters most for vLLM is the batch-size-1 workload. `scripts/run_load_sweep.sh` measures the serving case: one `vllm serve` process, then vLLM's own `vllm bench serve` client at a fixed cap of 1, 4, 16 and 64 in-flight requests with all requests queued at the start (`--request-rate inf --max-concurrency N`, the pattern vLLM's benchmarking guide calls "maximum throughput"). Three repeats per level. Two prompt sets: the matrix's single prompt repeated with exactly 128 output tokens, so that on the same GPU type as the committed matrix (A100 40 GB SXM4) the concurrency-1 cell lines up with the committed vLLM row, and on any other GPU it is the sweep's own reference point, and random prompts (input 256, output 128, both ±50%) because identical requests under a concurrency cap run in synchronized waves and each request's time to first token then includes the whole wave's prefill. Reported per level: requests/s, output tokens/s, and p50/p99 of time to first token, time per output token and end-to-end latency, with per-request detail saved.
+
+The pinned vLLM 0.4.2 cannot run this: its `benchmark_serving.py` had only `--request-rate` and no concurrency cap (checked in the v0.4.2 source). The sweep uses a current vLLM in its own venv (`scripts/setup_vllm_serve.sh`, 0.34.0 at the time of writing) and is a separate measurement from the 0.4.2 rows; the two must not share a table. Analysis: `python analysis/load_sweep_table.py --results-dir results/load_sweep` (parse check in CI on `tests/fixtures/load_sweep/`).
+
+Plan for the run: setup about 15 min, 24 client runs of 128 prompts about 25 min, so about 1 GPU hour; cap 5 USD (3.9 h on a Lambda A10 at 1.29 USD/h, 2.5 h on an A100 40 GB at 1.99, live prices 2026-11-27). The GPU is recorded in `results/load_sweep/ENVIRONMENT_serve.md`; a 24 GB A10 holds the fp16 weights (about 14.5 GB) with room for the 4k-context KV cache. Nothing here has been executed on a GPU; the scripts were syntax-checked and the analysis was run on fixtures only.
+
+```bash
+scripts/setup_vllm_serve.sh
+scripts/run_load_sweep.sh --out results/load_sweep_smoke --repeats 1 --concurrency "1 4" --num-prompts 8
+scripts/run_load_sweep.sh --out results/load_sweep --repeats 3
+python3 analysis/load_sweep_table.py --results-dir results/load_sweep
+```
 
 ## Install
 

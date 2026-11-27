@@ -39,6 +39,8 @@ jobs:
           python -c "from benchmarks.profiler import Profiler, ProfileResult; print('profiler OK')"
           python -c "from evals.eval_utils import EvalResult, load_all_results; print('eval_utils OK')"
           python -c "from analysis.pareto import build_combined_df, is_pareto_optimal; print('pareto OK')"
+          python analysis/load_sweep_table.py --results-dir tests/fixtures/load_sweep
+          bash -n scripts/run_load_sweep.sh scripts/setup_vllm_serve.sh
 
       - name: Validate benchmark config schema
         run: |
