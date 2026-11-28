@@ -1,0 +1,10 @@
+{
+ "time": "2026-11-28T03:07:26Z",
+ "chiron_commit": "12852bc2cef2e38589e86d8b8a04daae37972862",
+ "qualitybench_base": "f3f48a2aceb99d977fd3125ea0e6857d42254da9",
+ "sweep_commit": "1c9a806c0e0399a8bf2d101e7cc578aeafb592e4",
+ "gpu_requested": "A100-40GB",
+ "platform": "modal",
+ "vllm": "0.34.0\nW1128 03:07:29.718000 24 site-packages/torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead\nW1128 03:07:29.719000 24 site-packages/torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead\nW1128 03:07:29.719000 24 site-packages/torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead\nFlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.",
+ "image_python": "3.11.18 (main, Oct 26 2026, 22:56:34) [GCC 14.2.0]"
+}

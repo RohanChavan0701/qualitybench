@@ -1,0 +1,69 @@
+Starting vllm serve mistralai/Mistral-7B-v0.1 on port 8011
+Server healthy after 105s
+--> serve_fixed_prompt_c1_run1
+    ok in 38s
+--> serve_fixed_prompt_c4_run1
+    ok in 22s
+--> serve_random_c1_run1
+    ok in 34s
+--> serve_random_c4_run1
+    ok in 22s
+
+Timings: results/load_sweep_smoke/timings.tsv
+No failures.
+Starting vllm serve mistralai/Mistral-7B-v0.1 on port 8011
+Server healthy after 55s
+--> serve_fixed_prompt_c1_run1
+    ok in 222s
+--> serve_fixed_prompt_c1_run2
+    ok in 222s
+--> serve_fixed_prompt_c1_run3
+    ok in 220s
+--> serve_fixed_prompt_c4_run1
+    ok in 69s
+--> serve_fixed_prompt_c4_run2
+    ok in 69s
+--> serve_fixed_prompt_c4_run3
+    ok in 68s
+--> serve_fixed_prompt_c16_run1
+    ok in 33s
+--> serve_fixed_prompt_c16_run2
+    ok in 33s
+--> serve_fixed_prompt_c16_run3
+    ok in 32s
+--> serve_fixed_prompt_c64_run1
+    ok in 23s
+--> serve_fixed_prompt_c64_run2
+    ok in 23s
+--> serve_fixed_prompt_c64_run3
+    ok in 24s
+--> serve_random_c1_run1
+    ok in 223s
+--> serve_random_c1_run2
+    ok in 224s
+--> serve_random_c1_run3
+    ok in 234s
+--> serve_random_c4_run1
+    ok in 73s
+--> serve_random_c4_run2
+    ok in 71s
+--> serve_random_c4_run3
+    ok in 74s
+--> serve_random_c16_run1
+    ok in 34s
+--> serve_random_c16_run2
+    ok in 34s
+--> serve_random_c16_run3
+    ok in 35s
+--> serve_random_c64_run1
+    ok in 25s
+--> serve_random_c64_run2
+    ok in 25s
+--> serve_random_c64_run3
+    ok in 26s
+
+Timings: results/load_sweep/timings.tsv
+No failures.
+start 2026-11-28T03:07:47Z
+smoke done 2026-11-28T03:11:50Z
+full sweep exit 0 2026-11-28T03:48:22Z

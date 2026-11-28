@@ -48,7 +48,7 @@ Values are mean ± std across the 3 repeats. Latency is the full 128-token gener
 ### Limitations
 
 - **Single GPU type and one model.** These numbers do not transfer to other hardware or models.
-- **One prompt at batch size 1.** Nothing here measures concurrent serving, which is the workload vLLM is built for. The sweep below is the planned measurement; it has not run.
+- **One prompt at batch size 1.** Nothing here measures concurrent serving, which is the workload vLLM is built for. The sweep below measures it.
 - **Sample sizes.** The MMLU margin is about ±1.8 points and the TruthfulQA margin about ±7 points (95%, binomial approximation). The accuracy gaps between configurations are smaller than these margins, so this run does not show that any configuration is more accurate, and it does not show that quantization has no quality cost.
 - **GGUF is a different artifact.** llama.cpp runs use separately converted community files, not the same weights as the HF and vLLM runs.
 - **llama.cpp has no quality evals.** Its speed and memory cannot be weighed against accuracy from this data.
@@ -58,13 +58,30 @@ Values are mean ± std across the 3 repeats. Latency is the full 128-token gener
 - **Version deviations.** peft 0.10.0, and transformers, accelerate and datasets in the vLLM venv, are pinned beyond `requirements.txt`; vLLM uses torch 2.3.0; Python is 3.10.12, not the 3.11 stated under Install. See [`results/ENVIRONMENT.md`](results/ENVIRONMENT.md).
 - **Eval scores are not portable across GPUs.** In smoke tests, HF INT8 scored differently on an A10 and an A100 on the same 285 questions, cause unknown. Do not mix these results with runs from other hardware.
 
-## Concurrent serving sweep (tooling committed, not yet run)
+## Concurrent serving sweep (2026-11-27, A100-40GB on Modal)
 
 The limitation above that matters most for vLLM is the batch-size-1 workload. `scripts/run_load_sweep.sh` measures the serving case: one `vllm serve` process, then vLLM's own `vllm bench serve` client at a fixed cap of 1, 4, 16 and 64 in-flight requests with all requests queued at the start (`--request-rate inf --max-concurrency N`, the pattern vLLM's benchmarking guide calls "maximum throughput"). Three repeats per level. Two prompt sets: the matrix's single prompt repeated with exactly 128 output tokens, so that on the same GPU type as the committed matrix (A100 40 GB SXM4) the concurrency-1 cell lines up with the committed vLLM row, and on any other GPU it is the sweep's own reference point, and random prompts (input 256, output 128, both ±50%) because identical requests under a concurrency cap run in synchronized waves and each request's time to first token then includes the whole wave's prefill. Reported per level: requests/s, output tokens/s, and p50/p99 of time to first token, time per output token and end-to-end latency, with per-request detail saved.
 
 The pinned vLLM 0.4.2 cannot run this: its `benchmark_serving.py` had only `--request-rate` and no concurrency cap (checked in the v0.4.2 source). The sweep uses a current vLLM in its own venv (`scripts/setup_vllm_serve.sh`, 0.34.0 at the time of writing) and is a separate measurement from the 0.4.2 rows; the two must not share a table. Analysis: `python analysis/load_sweep_table.py --results-dir results/load_sweep` (parse check in CI on `tests/fixtures/load_sweep/`).
 
-Plan for the run: setup about 15 min, 24 client runs of 128 prompts about 25 min, so about 1 GPU hour; cap 5 USD (3.9 h on a Lambda A10 at 1.29 USD/h, 2.5 h on an A100 40 GB at 1.99, live prices 2026-11-27). The GPU is recorded in `results/load_sweep/ENVIRONMENT_serve.md`; a 24 GB A10 holds the fp16 weights (about 14.5 GB) with room for the 4k-context KV cache. Nothing here has been executed on a GPU; the scripts were syntax-checked and the analysis was run on fixtures only.
+**Run (2026-11-27):** one Modal container with an NVIDIA A100-SXM4 40 GB (driver 620.70.06), vLLM 0.34.0 with torch 2.14.0+cu130 on Python 3.11.18, `vllm serve --dtype float16 --max-model-len 4096`, same model revision as the matrix. FlashInfer kernels were disabled (no nvcc/ninja in the image), so attention ran on vLLM's default kernels. 128 prompts per client run, 4 warmups, 3 repeats per cell; all 24 cells completed, no failures, 41 min wall clock. Raw per-run JSON, server log, `run_record.json` and `nvidia_smi.txt` are in [`results/load_sweep/`](results/load_sweep/), environment in [`results/load_sweep/ENVIRONMENT_serve.md`](results/load_sweep/ENVIRONMENT_serve.md); the smoke run is in `results/load_sweep_smoke/`. This is a different vLLM, a different host and a different client than the 0.4.2 matrix above, so the numbers do not join that table.
+
+| Variant | Concurrency | Runs | Requests/s | Output tok/s | TTFT p50 (ms) | TTFT p99 (ms) | TPOT p50 (ms) | TPOT p99 (ms) | E2E p50 (ms) | E2E p99 (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fixed_prompt | 1 | 3 | 0.65 ± 0.00 | 84 ± 0 | 20 ± 0 | 23 ± 2 | 11.9 ± 0.0 | 11.9 ± 0.0 | 1528 ± 0 | 1530 ± 1 |
+| fixed_prompt | 4 | 3 | 2.56 ± 0.00 | 328 ± 0 | 31 ± 0 | 39 ± 1 | 12.0 ± 0.0 | 12.0 ± 0.0 | 1559 ± 0 | 1566 ± 0 |
+| fixed_prompt | 16 | 3 | 9.49 ± 0.01 | 1215 ± 1 | 50 ± 3 | 82 ± 8 | 12.8 ± 0.0 | 12.9 ± 0.0 | 1679 ± 4 | 1705 ± 7 |
+| fixed_prompt | 64 | 3 | 28.05 ± 0.10 | 3591 ± 13 | 193 ± 12 | 260 ± 0 | 16.2 ± 0.0 | 16.9 ± 0.0 | 2248 ± 13 | 2317 ± 5 |
+| random | 1 | 3 | 0.63 ± 0.01 | 82 ± 0 | 30 ± 2 | 37 ± 0 | 12.1 ± 0.0 | 12.2 ± 0.0 | 1588 ± 55 | 2326 ± 22 |
+| random | 4 | 3 | 2.42 ± 0.02 | 312 ± 1 | 38 ± 0 | 40 ± 1 | 12.5 ± 0.0 | 12.6 ± 0.0 | 1640 ± 52 | 2399 ± 19 |
+| random | 16 | 3 | 8.40 ± 0.25 | 1082 ± 24 | 43 ± 0 | 77 ± 2 | 13.7 ± 0.0 | 13.8 ± 0.0 | 1810 ± 47 | 2655 ± 18 |
+| random | 64 | 3 | 20.07 ± 0.42 | 2585 ± 34 | 68 ± 1 | 258 ± 11 | 19.1 ± 0.0 | 19.9 ± 0.3 | 2572 ± 62 | 3868 ± 57 |
+
+Values are mean ± std across repeats. TTFT: time to first token; TPOT: time per output token after the first; E2E: full request.
+
+Fixed-prompt throughput rises from 0.65 req/s at concurrency 1 to 28.05 req/s at 64 (43x) while p50 end-to-end latency grows 1.5x; random prompts reach 20.07 req/s at 64 with a wider p99 (3868 ms vs 2317 ms) because request lengths vary. The concurrency-1 fixed-prompt cell (84 tok/s, 1528 ms) is close to the committed vLLM 0.4.2 row (73.9 tok/s, 1732 ms) on the same GPU type, but it is a different vLLM version and not a repeat of that measurement.
+
+Commands used (`scripts/run_load_sweep.sh` as committed; the smoke run first):
 
 ```bash
 scripts/setup_vllm_serve.sh

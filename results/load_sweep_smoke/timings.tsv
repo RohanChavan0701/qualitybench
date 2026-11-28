@@ -1,0 +1,5 @@
+step	seconds	exit_code
+serve_fixed_prompt_c1_run1	38	0
+serve_fixed_prompt_c4_run1	22	0
+serve_random_c1_run1	34	0
+serve_random_c4_run1	22	0
